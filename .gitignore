@@ -1,5 +1,6 @@
 report.json
 .kuro/
-kuro
-kuro.exe
+/kuro
+/kuro.exe
 *.test
+repo-report.json

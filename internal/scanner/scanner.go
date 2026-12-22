@@ -85,4 +85,3 @@ func Scan(ctx context.Context, p scope.Policy, target string) (Result, error) {
 	}
 	return r, nil
 }
-

@@ -98,11 +98,26 @@ python -m http.server 8080 --bind 127.0.0.1
 
 Then rerun KURO in the first terminal. A missing-header observation on this simple server does not necessarily indicate an exploitable issue.
 
+## Checking a public GitHub repository
+
+`kuro repo` downloads a public repository archive from GitHub into memory (nothing is written to disk or executed) and runs static checks on it:
+
+```powershell
+.\kuro.exe repo https://github.com/OWASP/NodeGoat
+.\kuro.exe repo https://github.com/owner/repo/tree/some-branch -out repo-report.json
+.\kuro.exe repo -path .\some\local\folder
+```
+
+Checks: committed secrets (AWS, GitHub, Slack, Stripe, Google keys, private keys, hardcoded credentials), committed `.env` and key files, risky code patterns (TLS verification disabled, eval, shell execution, weak hashes, unsafe deserialization, DOM XSS sinks, SQL string building), Dockerfile issues, GitHub Actions injection risks, and missing `SECURITY.md` / `.gitignore`. Secrets are redacted in output and reports.
+
+Options: `-ref` (branch/tag/commit), `-token` or `GITHUB_TOKEN` (raises GitHub's 60 requests/hour anonymous limit), `-fail-on high|medium|low` (exit code 2 for CI). Only `github.com` repositories are accepted. This mode only contacts GitHub, and the loopback restriction on `kuro scan` is unchanged.
+
 ## CLI reference
 
 ```text
 kuro scope -file <policy.json>
 kuro scan  -scope <policy.json> [-target <url>] [-out <report.json>]
+kuro repo  <github-url> | -path <dir> [-ref <rev>] [-out <report.json>] [-token <t>] [-fail-on <sev>]
 ```
 
 If `-target` is omitted, KURO scans the `origin` defined in the policy. The current alpha makes one GET request and does **not** crawl links or follow redirects.

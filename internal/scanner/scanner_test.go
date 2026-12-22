@@ -35,4 +35,3 @@ func TestRedirectNotFollowed(t *testing.T) {
 		t.Fatalf("redirect followed: %d", r.Status)
 	}
 }
-

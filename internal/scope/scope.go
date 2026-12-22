@@ -67,4 +67,3 @@ func (p Policy) Check(raw string) error {
 	}
 	return nil
 }
-
