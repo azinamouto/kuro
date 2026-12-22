@@ -3,13 +3,13 @@ package scanner
 import (
 	"context"
 	"fmt"
-	"github.com/azinamouto/kuro/internal/scope"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/azinamouto/kuro/internal/scope"
 )
 
 type Finding struct {
@@ -31,7 +31,9 @@ func Scan(ctx context.Context, p scope.Policy, target string) (Result, error) {
 	if err := p.Check(target); err != nil {
 		return Result{}, err
 	}
-	count := 0
+	if p.MaxRequests < 1 {
+		return Result{}, fmt.Errorf("request budget exceeded")
+	}
 	transport := &http.Transport{Proxy: nil, DisableKeepAlives: true, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 		host, _, err := net.SplitHostPort(address)
 		if err != nil {
@@ -46,10 +48,6 @@ func Scan(ctx context.Context, p scope.Policy, target string) (Result, error) {
 	}}
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Timeout: 5 * time.Second, Transport: transport, CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
-	if count >= p.MaxRequests {
-		return Result{}, fmt.Errorf("request budget exceeded")
-	}
-	count++
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return Result{}, err
@@ -60,12 +58,11 @@ func Scan(ctx context.Context, p scope.Policy, target string) (Result, error) {
 		return Result{}, err
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	r := Result{Target: target, Status: resp.StatusCode, CheckedAt: time.Now().UTC(), Findings: []Finding{}}
 	add := func(id, title, severity, evidence, fix string) {
 		r.Findings = append(r.Findings, Finding{id, title, severity, "observed", evidence, fix})
 	}
-	if resp.Header.Get("X-Content-Type-Options") != "nosniff" {
+	if !strings.EqualFold(resp.Header.Get("X-Content-Type-Options"), "nosniff") {
 		add("HDR-001", "Missing X-Content-Type-Options", "low", "Header is not set to nosniff", "Set X-Content-Type-Options: nosniff")
 	}
 	if resp.Header.Get("Content-Security-Policy") == "" {

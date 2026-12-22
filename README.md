@@ -1,68 +1,67 @@
-<div align="center">
+# Kuro
 
-# KURO
+Kuro checks HTTP response headers on local services and displays the results in your browser. The command line can also generate reports for source repositories. Both use the same executable.
 
-**A hybrid web penetration-testing framework, built in Go.**
+**Use Kuro only on services and projects you own or have permission to assess.** This alpha covers a small set of checks. Review each finding in context.
 
-*Inspect the surface. Verify the weakness. Document the evidence.*
+## Get started
 
-[![Go](https://img.shields.io/badge/Go-1.x-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev/)
-![Status](https://img.shields.io/badge/status-v0.1--alpha-222222?style=flat-square)
-![Scope](https://img.shields.io/badge/scope-loopback%20only-555555?style=flat-square)
+If you already have `kuro.exe`, double-click it and skip to [Run your first check](#run-your-first-check).
 
-</div>
+### Build from source
 
----
+Install [Go 1.23 or newer](https://go.dev/dl/). The browser interface is built into the executable. No Node.js installation or separate web server is required.
 
-## Overview
+Clone the repository, or open a terminal in the folder containing `go.mod` if you already downloaded the source.
 
-**KURO** is an open-source project exploring the engineering behind **hybrid dynamic application security testing (DAST)**: automated checks, human-led investigation, reproducible evidence, and developer-friendly security reports.
-
-The long-term goal is a modular penetration-testing workbench for **explicitly authorized** web applications and APIs. The current alpha is intentionally much smaller: a **single-request, loopback-only HTTP inspector** with basic response-header observations and JSON output.
-
-> **Alpha notice:** KURO is experimental software. It is **not** a comprehensive vulnerability scanner, exploit framework, or substitute for a professional security assessment.
-
-## Current capabilities
-
-| Capability | v0.1-alpha |
-| :--- | :--- |
-| Scope policy loaded from JSON | Available |
-| Explicit loopback IP and port enforcement | Available |
-| Single HTTP GET inspection | Available |
-| Out-of-scope redirect prevention | Available (redirects are not followed) |
-| Basic HTTP security-header observations | Available |
-| JSON report generation | Available |
-| Automated scope and scanner tests | Available |
-| Endpoint crawling and discovery | Planned |
-| Authenticated testing and manual replay | Planned |
-| Injection and authorization test modules | Planned |
-| HTML/PDF reporting | Planned |
-
-### Checks implemented
-
-- **HDR-001:** `X-Content-Type-Options` is not `nosniff`.
-- **HDR-002:** `Content-Security-Policy` is missing.
-- **HDR-003:** HTML responses have neither `X-Frame-Options` nor a CSP `frame-ancestors` directive.
-- **SCOPE-001:** An HTTP redirect points outside the permitted origin; KURO records that it did not follow it.
-
-These are **observations**, not automatic proof of exploitable vulnerabilities. Context and manual validation matter.
-
-## Quick start
-
-**Requirements:** Go installed and a local HTTP application running on `127.0.0.1:8080` (or another explicitly configured loopback port).
-
-```bash
-go test ./...
-go build -o kuro ./cmd/kuro
+```sh
+git clone https://github.com/azinamouto/kuro.git
+cd kuro
 ```
 
-On Windows PowerShell, build with:
+**Windows PowerShell**
 
 ```powershell
 go build -o kuro.exe ./cmd/kuro
+.\kuro.exe
 ```
 
-Example policy (`scope.example.json`):
+**macOS or Linux**
+
+```sh
+go build -o kuro ./cmd/kuro
+./kuro
+```
+
+Kuro opens your default browser and prints its address in the terminal. Keep the terminal open. Press **Ctrl+C** there to stop Kuro when you're done. Closing the browser tab leaves the server running.
+
+## Run your first check
+
+1. **Try the demo.** The first page shows a real check of Kuro's built-in demo. Expect HTTP 200 and three findings. The demo deliberately omits several headers.
+2. **Enter your service URL.** Replace the demo address with a running local endpoint, such as `http://127.0.0.1:8080/`. Use plain HTTP, a literal loopback IP and an explicit port. Leave credentials and sensitive query parameters out of the URL.
+3. **Select Run check.** Kuro sends one GET request. It reads the response headers, skips the response body and never follows redirects.
+4. **Review the results.** Confirm the URL and time above the findings. Filter by severity or select a row to see evidence and a recommended change. After changing your service, run the check again.
+
+### Save and reopen reports
+
+- **Export JSON** downloads the entire current report, including findings hidden by filters. Export before reloading the tab or replacing the report.
+- **Open report** reads an HTTP or repository report from your device in the browser. The file limit is 32 MiB. Opening a report leaves the target field unchanged.
+- Reports can contain full URLs, paths and source excerpts. Review them before sharing and keep private reports out of version control.
+
+### Understand HTTP findings
+
+| Rule | What Kuro observed |
+| --- | --- |
+| `HDR-001` | `X-Content-Type-Options` is missing or its value differs from `nosniff`. |
+| `HDR-002` | The response has no `Content-Security-Policy` header. |
+| `HDR-003` | An HTML response lacks both `X-Frame-Options` and a CSP `frame-ancestors` directive. |
+| `SCOPE-001` | A redirect points outside the permitted scope. Kuro left it unfollowed. |
+
+A successful HTTP status means the server answered. A report with zero findings means only that these checks found nothing to flag.
+
+## Restrict checks to one service
+
+By default, the browser accepts any valid loopback HTTP URL. To lock a session to one origin, copy [scope.example.json](scope.example.json) to `scope.json` and adjust the port to match your service.
 
 ```json
 {
@@ -72,116 +71,45 @@ Example policy (`scope.example.json`):
 }
 ```
 
-Validate the policy:
+Run these commands from the folder containing your policy. On macOS and Linux, replace `.\kuro.exe` with `./kuro`.
 
 ```powershell
-.\kuro.exe scope -file scope.example.json
+.\kuro.exe scope -file scope.json
+.\kuro.exe ui -scope scope.json
 ```
 
-Scan a running local service:
+The locked session skips the demo and waits for **Run check**. You can change the path while keeping the same scheme, IP and port. The policy accepts `max_requests` from 1 to 1000. This version sends one request per check regardless of that value. It does not count requests across the session.
 
-```powershell
-.\kuro.exe scan -scope scope.example.json -target http://127.0.0.1:8080 -out report.json
-```
+## Command line
 
-Inspect the report:
+Run `.\kuro.exe --help` for a command overview or add `-h` after a command to see its options.
 
-```powershell
-Get-Content .\report.json
-```
+| Command | Purpose |
+| --- | --- |
+| `ui -no-open` | Start the inspector and print its URL without opening a tab. |
+| `scope -file scope.json` | Validate a policy without contacting the target. |
+| `scan -scope scope.json -out report.json` | Check the policy origin and save an HTTP report. Add `-target` for a different path on the same origin. |
+| `repo -path . -out repo-report.json` | Review the current source folder and save a repository report. |
 
-**No server listening?** For a disposable local test target, open a second terminal and run:
+The `repo` command runs static checks on source files and project configuration. It also accepts a GitHub repository URL for an authorized project. That mode downloads an archive from GitHub into memory. The HTTP inspector stays loopback-only. Use **Open report** in the inspector to review either report format.
 
-```powershell
-python -m http.server 8080 --bind 127.0.0.1
-```
+Choose a new `-out` filename to keep earlier reports. The CLI overwrites an existing output file.
 
-Then rerun KURO in the first terminal. A missing-header observation on this simple server does not necessarily indicate an exploitable issue.
+## Troubleshooting
 
-## Checking a public GitHub repository
-
-`kuro repo` downloads a public repository archive from GitHub into memory (nothing is written to disk or executed) and runs static checks on it:
-
-```powershell
-.\kuro.exe repo https://github.com/OWASP/NodeGoat
-.\kuro.exe repo https://github.com/owner/repo/tree/some-branch -out repo-report.json
-.\kuro.exe repo -path .\some\local\folder
-```
-
-Checks: committed secrets (AWS, GitHub, Slack, Stripe, Google keys, private keys, hardcoded credentials), committed `.env` and key files, risky code patterns (TLS verification disabled, eval, shell execution, weak hashes, unsafe deserialization, DOM XSS sinks, SQL string building), Dockerfile issues, GitHub Actions injection risks, and missing `SECURITY.md` / `.gitignore`. Secrets are redacted in output and reports.
-
-Options: `-ref` (branch/tag/commit), `-token` or `GITHUB_TOKEN` (raises GitHub's 60 requests/hour anonymous limit), `-fail-on high|medium|low` (exit code 2 for CI). Only `github.com` repositories are accepted. This mode only contacts GitHub, and the loopback restriction on `kuro scan` is unchanged.
-
-## CLI reference
-
-```text
-kuro scope -file <policy.json>
-kuro scan  -scope <policy.json> [-target <url>] [-out <report.json>]
-kuro repo  <github-url> | -path <dir> [-ref <rev>] [-out <report.json>] [-token <t>] [-fail-on <sev>]
-```
-
-If `-target` is omitted, KURO scans the `origin` defined in the policy. The current alpha makes one GET request and does **not** crawl links or follow redirects.
-
-## Architecture
-
-```text
-kuro/
-├── cmd/kuro/          # CLI entry point
-├── internal/
-│   ├── scope/         # Loopback-only target policy
-│   ├── scanner/       # HTTP request and header checks
-│   └── report/        # JSON report writer
-├── docs/              # Engineering roadmap
-├── testdata/          # Test fixtures
-├── scope.example.json
-└── go.mod
-```
-
-**Design direction:** separate scope enforcement, HTTP transport, discovery, test modules, evidence validation, and reporting. Every future network-capable module should use the same scope-enforcing transport rather than creating its own unrestricted client.
-
-## Roadmap
-
-| Release | Focus |
-| :--- | :--- |
-| **v0.1-alpha** | Loopback policy, single GET, header observations, JSON report |
-| **v0.1-beta** | Stronger scope tests, bounded crawler, request budget, evidence fingerprints |
-| **v0.2** | Manual request replay, synthetic identities, authorization assertions |
-| **v0.3** | Controlled lab-only injection, XSS, and path-handling validation |
-| **v0.4** | HTML reports, retesting, redacted evidence manifests |
-| **v0.5** | CI integration, benchmarks, coverage and recovery |
-| **v1.0** | Stable interfaces, threat model, reproducible builds, independent scope review |
-
-See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the repository roadmap.
-
-## Security and responsible use
-
-KURO is intended **only for systems you own or have explicit permission to assess**.
-
-The current alpha deliberately restricts connections to **literal loopback IP addresses**, disables proxy use, and does not follow redirects. These controls are useful early guardrails, **not a fully audited authorization boundary**. Do not expand the scope to public or production targets without further review and testing.
-
-- Prefer isolated labs, synthetic data, and disposable services.
-- Do not commit private scan results, tokens, cookies, or credentials.
-- Verify findings manually before treating them as vulnerabilities.
-- Treat application responses as untrusted input.
+| Symptom | What to do |
+| --- | --- |
+| The browser didn't open or an old tab disconnected | Open the address printed in the current terminal. Kuro chooses a temporary port each time it starts. |
+| The URL was rejected | Use a URL like `http://127.0.0.1:8080/`. Hostnames such as `localhost`, HTTPS, missing ports and URL fragments are unsupported. |
+| Kuro can't reach the service | Start your application and confirm its HTTP port. The port in Kuro's browser address belongs to the inspector. Enter your application's port in the target field. |
+| The target is out of scope | Check the IP and port in the policy. Restart the inspector after editing the file. |
+| A report won't open | Choose an unmodified Kuro JSON report under the size limit. A scope policy is a separate file. |
 
 ## Development
 
-```bash
+```sh
 go test ./...
-go test -race ./...
 go vet ./...
 ```
 
-KURO is being developed as an **engineering-first, AI-independent** project: networking, parsing, test execution, evidence handling, and reporting are implemented in Go without an AI runtime dependency.
-
-Contributions should include a clear security rationale, deterministic tests, and a description of possible side effects. For now, keep changes focused on the alpha architecture and authorized lab testing.
-
----
-
-<div align="center">
-
-**KURO** — *Findings need evidence. Evidence needs context.*
-
-Built for learning, testing, and responsible security engineering.
-
-</div>
+The entry point is [cmd/kuro](cmd/kuro). The [browser interface](internal/ui) uses the same [scope policy](internal/scope) and [HTTP checks](internal/scanner) as the CLI. Rebuild the executable after editing embedded assets. See the [roadmap](docs/ROADMAP.md) for planned work.

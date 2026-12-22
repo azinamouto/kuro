@@ -11,14 +11,19 @@ import (
 	"github.com/azinamouto/kuro/internal/report"
 	"github.com/azinamouto/kuro/internal/scanner"
 	"github.com/azinamouto/kuro/internal/scope"
+	"github.com/azinamouto/kuro/internal/ui"
 )
 
 func main() {
 	if len(os.Args) < 2 {
-		usage()
-		os.Exit(1)
+		runUI(nil)
+		return
 	}
 	switch os.Args[1] {
+	case "ui":
+		runUI(os.Args[2:])
+	case "-h", "--help", "help":
+		usage()
 	case "scope":
 		f := flag.NewFlagSet("scope", flag.ExitOnError)
 		path := f.String("file", "scope.json", "scope policy")
@@ -49,6 +54,24 @@ func main() {
 		usage()
 		os.Exit(1)
 	}
+}
+
+func runUI(args []string) {
+	f := flag.NewFlagSet("ui", flag.ExitOnError)
+	path := f.String("scope", "", "restrict the inspector to this scope policy")
+	noOpen := f.Bool("no-open", false, "print the local URL without opening a browser")
+	_ = f.Parse(args)
+	if f.NArg() != 0 {
+		f.Usage()
+		os.Exit(1)
+	}
+	var policy *scope.Policy
+	if *path != "" {
+		p, err := scope.Load(*path)
+		fatal(err)
+		policy = &p
+	}
+	fatal(ui.Run(policy, !*noOpen))
 }
 
 func runRepo(args []string) {
@@ -133,6 +156,7 @@ func runRepo(args []string) {
 
 func usage() {
 	fmt.Println(`KURO alpha
+  kuro ui    [-scope scope.json] [-no-open] (default command)
   kuro scope -file scope.json
   kuro scan  -scope scope.json [-target http://127.0.0.1:8080] [-out report.json]
   kuro repo  <github-url> [-ref branch] [-out repo-report.json] [-token T] [-fail-on high|medium|low]

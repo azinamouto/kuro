@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kuro · HTTP inspector</title>
+  <link rel="icon" href="/static/kuro.svg">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/landscape.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v1M3 18l2-7h17l-2 8a1.4 1.4 0 0 1-1.4 1H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="filter" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12M10 18h4"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 5q0-2 2-1l12 7q1.5 1 0 2L8 20q-2 1-2-1Z"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap nav">
+      <div class="brand"><img src="/static/kuro.svg" alt="" width="32" height="32">Kuro</div>
+      <span class="local"><i></i>Local only</span>
+      <button id="open"><svg><use href="#folder"/></svg>Open report</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <button id="theme" aria-label="Toggle dark mode" title="Toggle dark mode"><svg><use href="#moon"/></svg></button>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="hero">
+      <canvas aria-hidden="true"></canvas>
+      <h1>HTTP inspector</h1>
+      <div class="note"><svg><use href="#shield"/></svg><span id="scope">One GET request · Redirects blocked</span></div>
+    </div>
+    <form id="inspect">
+      <svg><use href="#globe"/></svg>
+      <input aria-label="Local HTTP URL" id="target" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:8080" required>
+      <button type="button" id="demo" title="Run the built-in demo" hidden>Demo</button>
+      <button id="run" disabled><svg><use href="#play"/></svg><span>Run check</span></button>
+    </form>
+    <p role="alert" hidden></p>
+    <section id="report" hidden aria-label="Inspection report">
+      <div class="tools">
+        <h2>Findings <span id="count"></span></h2>
+        <label id="severity"><svg><use href="#filter"/></svg><span>All severities</span>
+          <select aria-label="Filter by severity"></select>
+        </label>
+        <button id="export"><svg><use href="#download"/></svg>Export JSON</button>
+      </div>
+      <div class="card">
+        <div class="meta">
+          <span id="status"></span>
+          <span id="source" dir="auto"></span>
+          <span id="date"><svg><use href="#clock"/></svg><time></time></span>
+        </div>
+        <div class="columns row"><span>Severity</span><span>Observation</span><span>Rule ID</span></div>
+        <div id="list"></div>
+        <button hidden id="more">Show more</button>
+      </div>
+    </section>
+    <p id="empty" hidden>Run a check or open a Kuro JSON report.</p>
+    <span class="sr" role="status"></span>
+  </main>
+  <template id="finding">
+    <details>
+      <summary class="row">
+        <span class="badge"><i></i><span></span></span>
+        <span class="title"></span>
+        <code></code>
+        <svg><use href="#down"/></svg>
+      </summary>
+      <dl></dl>
+    </details>
+  </template>
+</body>
+</html>

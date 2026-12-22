@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -28,6 +30,9 @@ func Load(path string) (Policy, error) {
 	var p Policy
 	if err := d.Decode(&p); err != nil {
 		return p, err
+	}
+	if err := d.Decode(new(any)); err != io.EOF {
+		return p, errors.New("expected a single JSON policy")
 	}
 	if p.Version != 1 {
 		return p, errors.New("unsupported policy version")
@@ -54,6 +59,9 @@ func (p Policy) Check(raw string) error {
 	}
 	if u.Host == "" || u.Hostname() == "" || u.Port() == "" {
 		return errors.New("explicit loopback host and port required")
+	}
+	if port, err := strconv.ParseUint(u.Port(), 10, 16); err != nil || port == 0 {
+		return errors.New("port must be between 1 and 65535")
 	}
 	ip := net.ParseIP(u.Hostname())
 	if ip == nil || !ip.IsLoopback() {
