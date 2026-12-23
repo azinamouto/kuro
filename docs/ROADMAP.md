@@ -1,10 +1,10 @@
 # KURO Engineering Roadmap
 
 ## v0.1-alpha (current)
-- Loopback-only policy, single GET, basic headers checks, JSON report, tests.
+- Loopback-only policy, single GET, shared request limit for locked inspector sessions, basic header checks, searchable JSON reports, tests.
 
 ## v0.1-beta
-- Origin/path policy tests, shared request budget, bounded crawler, structured evidence, deterministic finding fingerprints.
+- Origin/path policy tests, bounded crawler, structured evidence, deterministic finding fingerprints.
 
 ## v0.2
 - Manual request replay, test identities, role matrices, authorization assertions, safe fixture tests.

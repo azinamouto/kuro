@@ -85,3 +85,79 @@ func TestEmbeddedUI(t *testing.T) {
 		t.Fatal("accepted unexpected host")
 	}
 }
+
+func TestSessionBudget(t *testing.T) {
+	const origin = "http://" + host
+	var calls atomic.Int32
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer local.Close()
+	policy := &scope.Policy{Version: 1, Origin: local.URL, MaxRequests: 2}
+	locked := handler(host, policy)
+	assertRemaining := func(h http.Handler, want string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", origin+"/config", nil))
+		if got := w.Header().Get(remainingHeader); got != want {
+			t.Fatalf("remaining = %q, want %q", got, want)
+		}
+	}
+	assertRemaining(locked, "2")
+	for _, tc := range []struct {
+		target string
+		status int
+		left   string
+	}{
+		{origin, http.StatusBadRequest, "2"},
+		{local.URL, http.StatusOK, "1"},
+		{local.URL + "/other", http.StatusOK, "0"},
+		{local.URL, http.StatusTooManyRequests, "0"},
+	} {
+		w := check(locked, origin, tc.target)
+		if w.Code != tc.status || w.Header().Get(remainingHeader) != tc.left {
+			t.Fatalf("check %s: got %d, %v", tc.target, w.Code, w.Header())
+		}
+		assertRemaining(locked, tc.left)
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("expected two requests, got %d", calls.Load())
+	}
+	assertRemaining(handler(host, policy), "2")
+	unlocked := handler(host, nil)
+	assertRemaining(unlocked, "")
+	for range 3 {
+		w := check(unlocked, origin, local.URL)
+		if w.Code != http.StatusOK || w.Header().Get(remainingHeader) != "" {
+			t.Fatalf("unexpected unlocked response: %d, %v", w.Code, w.Header())
+		}
+	}
+}
+
+func TestBusyCheckAndFailedAttempt(t *testing.T) {
+	const origin = "http://" + host
+	started, release := make(chan struct{}), make(chan struct{})
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-release
+		panic(http.ErrAbortHandler) // Close the connection without a response.
+	}))
+	defer local.Close()
+	h := handler(host, &scope.Policy{Version: 1, Origin: local.URL, MaxRequests: 2})
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- check(h, origin, local.URL) }()
+	select {
+	case <-started:
+	case w := <-done:
+		t.Fatalf("first check failed to start: %d", w.Code)
+	}
+	busy := check(h, origin, local.URL)
+	close(release)
+	if busy.Code != http.StatusConflict || busy.Header().Get(remainingHeader) != "1" {
+		t.Errorf("busy response: %d, %v", busy.Code, busy.Header())
+	}
+	if w := <-done; w.Code != http.StatusBadGateway || w.Header().Get(remainingHeader) != "1" {
+		t.Errorf("failed response: %d, %v", w.Code, w.Header())
+	}
+}

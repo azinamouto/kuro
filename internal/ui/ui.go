@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -21,6 +22,8 @@ import (
 
 //go:embed static/*
 var assets embed.FS
+
+const remainingHeader = "Kuro-Requests-Remaining"
 
 func Run(policy *scope.Policy, open bool) error {
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
@@ -57,12 +60,23 @@ func Run(policy *scope.Policy, open bool) error {
 
 func handler(host string, locked *scope.Policy) http.Handler {
 	origin := "http://" + host
+	// Checks are serialized by busy, but other tabs can read /config mid-check.
+	var remaining atomic.Int32
+	if locked != nil {
+		remaining.Store(int32(locked.MaxRequests))
+	}
+	setRemaining := func(w http.ResponseWriter) {
+		if locked != nil {
+			w.Header().Set(remainingHeader, strconv.Itoa(int(remaining.Load())))
+		}
+	}
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/{asset}", http.FileServerFS(assets))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, assets, "static/index.html")
 	})
 	mux.HandleFunc("GET /config", func(w http.ResponseWriter, r *http.Request) {
+		setRemaining(w)
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(locked)
 	})
@@ -74,6 +88,7 @@ func handler(host string, locked *scope.Policy) http.Handler {
 			http.Error(w, "Check must come from this inspector.", http.StatusForbidden)
 			return
 		}
+		setRemaining(w)
 		var target string
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8192))
 		if err != nil || json.Unmarshal(body, &target) != nil || target == "" {
@@ -93,6 +108,16 @@ func handler(host string, locked *scope.Policy) http.Handler {
 			return
 		}
 		defer busy.Store(false)
+		if locked != nil {
+			if remaining.Load() <= 0 {
+				setRemaining(w)
+				http.Error(w, "This session has reached its request limit.", http.StatusTooManyRequests)
+				return
+			}
+			// Charge accepted attempts even when the service fails to respond.
+			remaining.Add(-1)
+			setRemaining(w)
+		}
 		res, err := scanner.Scan(r.Context(), p, target)
 		if err != nil {
 			msg := "Could not reach the service. Check that it is running on this port and accepts HTTP."

@@ -59,12 +59,20 @@ code,#target,#source,dd.evidence { font-family:"Cascadia Mono",Consolas,monospac
 #run { background:var(--text); color:var(--paper); height:46px; padding:0 22px; font-size:15px; font-weight:600; border-radius:9px }
 #run:hover { opacity:.88 }
 #run svg { width:16px; height:16px }
+#run.exhausted { cursor:not-allowed; opacity:.6 }
+#budget { display:flex; align-items:center; gap:10px; margin:12px 4px 0; font-size:13px; color:var(--muted) }
+#budget progress { width:100px; height:8px; accent-color:var(--green); flex-shrink:0 }
 [role=alert] { margin:15px 0; color:var(--danger); overflow-wrap:anywhere }
 #empty { text-align:center; margin-top:72px; color:var(--muted) }
 .tools { margin:46px 0 16px; gap:10px }
 h2 { margin-right:auto; letter-spacing:-.035em; font-size:23px; font-weight:620; gap:10px }
 #count { background:var(--active); color:var(--muted); padding:1px 8px; border-radius:7px; font-size:14px; letter-spacing:0 }
-#severity,#export { background:var(--paper); border:1px solid var(--edge); font-size:13px; box-shadow:0 1px 2px #00000004 }
+.search,#severity,#export { background:var(--paper); border:1px solid var(--edge); font-size:13px; box-shadow:0 1px 2px #00000004 }
+.search { display:flex; align-items:center; gap:8px; border-radius:8px; padding:0 11px; height:36px }
+.search svg { color:var(--muted); width:16px; height:16px }
+.search:focus-within { border-color:var(--muted) }
+#query { min-width:0; width:150px; height:100%; outline:none }
+#query::placeholder { color:var(--muted) }
 #severity { position:relative }
 #severity select { position:absolute; inset:0; width:100%; opacity:0 }
 #export:hover { background:var(--soft) }
@@ -106,7 +114,9 @@ dd.evidence { white-space:pre-wrap }
   canvas { width:50% }
   .row { grid-template-columns:95px minmax(0,1fr) 90px 18px; padding-inline:16px }
   .meta { padding:16px; gap:10px }
-  .tools { margin-top:32px }
+  .tools { margin-top:32px; flex-wrap:wrap }
+  .search { order:1; width:100% }
+  #query { flex:1 }
   dl { margin-left:120px; padding-right:0 }
 }
 @media(max-width:590px) {
@@ -118,7 +128,7 @@ dd.evidence { white-space:pre-wrap }
   form { padding:10px; gap:10px; flex-wrap:wrap }
   #target { font-size:14px }
   #run { width:100%; height:40px }
-  .tools { gap:7px; flex-wrap:wrap }
+  .tools { gap:7px }
   h2 { font-size:20px; gap:6px }
   #export,#severity { padding:0 9px; gap:6px }
   #severity span { display:none }

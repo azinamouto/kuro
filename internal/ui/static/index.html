@@ -20,6 +20,7 @@
     <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="filter" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12M10 18h4"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 5q0-2 2-1l12 7q1.5 1 0 2L8 20q-2 1-2-1Z"/></symbol>
   </svg>
   <header>
@@ -43,10 +44,18 @@
       <button type="button" id="demo" title="Run the built-in demo" hidden>Demo</button>
       <button id="run" disabled><svg><use href="#play"/></svg><span>Run check</span></button>
     </form>
+    <div id="budget" hidden>
+      <progress aria-label="Requests remaining"></progress>
+      <span aria-live="polite"></span>
+    </div>
     <p role="alert" hidden></p>
     <section id="report" hidden aria-label="Inspection report">
       <div class="tools">
         <h2>Findings <span id="count"></span></h2>
+        <label class="search">
+          <svg><use href="#search"/></svg>
+          <input type="search" id="query" aria-label="Search findings" placeholder="Search findings" autocomplete="off" spellcheck="false">
+        </label>
         <label id="severity"><svg><use href="#filter"/></svg><span>All severities</span>
           <select aria-label="Filter by severity"></select>
         </label>

@@ -5,8 +5,10 @@ const levels = {high: "High", medium: "Medium", low: "Low", informational: "Info
 const demo = location.origin + "/demo";
 const target = $("#target");
 const filter = $("select");
+const query = $("#query");
 const error = $('[role="alert"]');
 let report, visible, shown, busy = false;
+let remaining = Infinity;
 
 function setTheme(dark) {
   document.documentElement.classList.toggle("dark", dark);
@@ -49,6 +51,8 @@ function showReport(r) {
   const date = new Date(r.checked_at);
   $("time").dateTime = date.toISOString();
   $("time").textContent = date.toLocaleString(undefined, {dateStyle:"medium", timeStyle:"medium"});
+  query.value = "";
+  $(".search").hidden = !r.findings.length;
   filter.replaceChildren(new Option("All severities", ""));
   const counts = new Map();
   for (const f of r.findings) counts.set(f.severity, (counts.get(f.severity) || 0) + 1);
@@ -60,17 +64,22 @@ function showReport(r) {
 }
 
 function updateList() {
-  visible = filter.value ? report.findings.filter(f => f.severity === filter.value) : report.findings;
+  const term = query.value.trim().toLowerCase();
+  visible = report.findings.filter(f => {
+    if (filter.value && f.severity !== filter.value) return false;
+    return !term || [f.id, f.title, f.file, f.evidence, f.recommendation]
+      .some(value => value && value.toLowerCase().includes(term));
+  });
   $("#severity span").textContent = levels[filter.value] || "All severities";
   $("#severity").classList.toggle("filtered", !!filter.value);
-  $("#count").textContent = visible.length;
+  $("#count").textContent = term || filter.value ? visible.length + " of " + report.findings.length : visible.length;
   const label = visible.length === 1 ? " finding" : " findings";
   $('[role="status"]').textContent = visible.length + label + " for " + (report.target || report.source);
   $("#list").replaceChildren();
   $(".columns").hidden = !visible.length;
   if (!visible.length) {
     const note = document.createElement("p");
-    note.textContent = "No findings for these checks.";
+    note.textContent = report.findings.length ? "No matches. Try another search or severity." : "No findings for these checks.";
     $("#list").append(note);
   }
   shown = 0;
@@ -104,26 +113,51 @@ function appendRows() {
   $("#more").hidden = shown >= visible.length;
 }
 filter.onchange = updateList;
+query.oninput = updateList;
 $("#more").onclick = appendRows;
 
+function updateRunButton() {
+  const exhausted = remaining === 0;
+  $("#run").disabled = busy || exhausted;
+  $("#run").classList.toggle("exhausted", exhausted);
+  $("#run span").textContent = busy ? "Checking…" : exhausted ? "Limit reached" : "Run check";
+}
+
+function updateBudget(res) {
+  const value = res.headers.get("Kuro-Requests-Remaining");
+  if (value === null) return;
+  // A delayed config response must never restore a spent request.
+  remaining = Math.min(remaining, Number(value));
+  const meter = $("#budget progress");
+  meter.value = remaining;
+  const count = meter.max === 1 ? "1 request" : remaining + " of " + meter.max + " requests";
+  $("#budget span").textContent = remaining
+    ? count + " left in this session"
+    : "Session limit reached. Restart Kuro to run more checks.";
+  $("#budget").hidden = false;
+  if (!remaining) $("#empty").textContent = "Open a Kuro JSON report to review it here.";
+  updateRunButton();
+}
+
 async function check() {
-  if (busy) return;
+  if (busy || remaining === 0) return;
   busy = true;
   showError();
-  $("#run").disabled = $("#open").disabled = $("#demo").disabled = target.readOnly = true;
-  $("#run span").textContent = "Checking…";
+  updateRunButton();
+  $("#open").disabled = $("#demo").disabled = target.readOnly = true;
   try {
     const res = await fetch("/check", {
       method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(target.value.trim())
     });
+    updateBudget(res);
     if (!res.ok) throw new Error(await res.text());
     showReport(await res.json());
   } catch (err) {
     showError(err instanceof TypeError ? "Inspector disconnected. Restart Kuro and use the new address." : err.message);
   } finally {
     busy = false;
-    $("#run").disabled = $("#open").disabled = $("#demo").disabled = target.readOnly = false;
-    $("#run span").textContent = "Run check";
+    $("#open").disabled = $("#demo").disabled = target.readOnly = false;
+    updateRunButton();
   }
 }
 
@@ -166,7 +200,17 @@ async function start() {
     if (policy) {
       $("#scope").textContent = "Scope locked to " + new URL(policy.origin).origin;
       target.value = policy.origin;
-      $("#run").disabled = false;
+      $("#budget progress").max = policy.max_requests;
+      updateBudget(res);
+      window.addEventListener("focus", async () => {
+        if (!remaining || busy) return;
+        try {
+          const config = await fetch("/config");
+          if (config.ok) updateBudget(config);
+        } catch {
+          // The next check will report a disconnected inspector.
+        }
+      });
       $("#empty").hidden = !!report;
     } else {
       target.value = demo;

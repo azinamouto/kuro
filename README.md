@@ -40,7 +40,7 @@ Kuro opens your default browser and prints its address in the terminal. Keep the
 1. **Try the demo.** The first page shows a real check of Kuro's built-in demo. Expect HTTP 200 and three findings. The demo deliberately omits several headers.
 2. **Enter your service URL.** Replace the demo address with a running local endpoint, such as `http://127.0.0.1:8080/`. Use plain HTTP, a literal loopback IP and an explicit port. Leave credentials and sensitive query parameters out of the URL.
 3. **Select Run check.** Kuro sends one GET request. It reads the response headers, skips the response body and never follows redirects.
-4. **Review the results.** Confirm the URL and time above the findings. Filter by severity or select a row to see evidence and a recommended change. After changing your service, run the check again.
+4. **Review the results.** Confirm the URL and time above the findings. Search by rule ID, title, file path, evidence or recommendation. Combine search with a severity filter, then select a row for details. After changing your service, run the check again.
 
 ### Save and reopen reports
 
@@ -78,7 +78,11 @@ Run these commands from the folder containing your policy. On macOS and Linux, r
 .\kuro.exe ui -scope scope.json
 ```
 
-The locked session skips the demo and waits for **Run check**. You can change the path while keeping the same scheme, IP and port. The policy accepts `max_requests` from 1 to 1000. This version sends one request per check regardless of that value. It does not count requests across the session.
+The locked session skips the demo and waits for **Run check**. You can change the path while keeping the same scheme, IP and port.
+
+`max_requests` sets a limit of 1 to 1000 requests shared by all tabs connected to that inspector. Each accepted check uses one request, even if the service fails to respond. Invalid targets and checks rejected while another check runs do not count. Reloading the page keeps the remaining count.
+
+When the counter reaches zero, you can still open and export reports. Restart the inspector to begin a new session. The CLI `scan` command runs independently and makes one request per invocation.
 
 ## Command line
 
